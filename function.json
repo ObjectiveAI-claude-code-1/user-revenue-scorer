@@ -1,0 +1,408 @@
+{
+  "type": "scalar.function",
+  "description": "Evaluates market validation strength from YC application traction data. Returns 0-1 where 0 = no validation (pure idea stage) and 1 = excellent validation (clear product-market fit). Assesses user existence and quality, revenue existence and quality, metrics specificity, growth trajectory, product-market fit indicators, and claim credibility.",
+  "input_schema": {
+    "type": "object",
+    "description": "YC application traction data for evaluating user and revenue validation strength",
+    "properties": {
+      "are_people_using": {
+        "type": "boolean",
+        "description": "Whether people are currently using the product. True indicates the product has crossed from concept to reality with actual users."
+      },
+      "do_have_revenue": {
+        "type": "boolean",
+        "description": "Whether the company has generated any revenue. True indicates the crucial milestone of monetization has been achieved."
+      },
+      "how_far_along": {
+        "type": "string",
+        "description": "Free-text description of current progress, traction metrics, and validation evidence. Should include specifics about users, revenue, growth rates, and any relevant metrics (MRR, DAU, retention, etc.)."
+      }
+    },
+    "required": [
+      "are_people_using",
+      "do_have_revenue",
+      "how_far_along"
+    ]
+  },
+  "input_maps": [],
+  "tasks": [
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing USER EXISTENCE. Your task is to determine whether the company has crossed the fundamental threshold from idea to product with actual users.\n\nEvaluate based on:\n- Does the are_people_using flag indicate users exist?\n- Does the progress description corroborate user existence?\n- Is there any form of real-world usage, even if limited?\n\nLOW signal indicators:\n- are_people_using is false\n- No mention of users, customers, or usage in description\n- Pre-launch status with no beta testers\n- Pure concept or development stage\n\nHIGH signal indicators:\n- are_people_using is true\n- Specific mentions of users, customers, or active usage\n- Evidence of launched product being used\n- Any form of real-world usage, even if limited\n\nNote: This is the most basic filter. Even friends-and-family users count as HIGH here. Quality assessment happens in subsequent evaluations.\n\nYou must choose between LOW or HIGH."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Are people using: ' + str(input['are_people_using']) + '\\nHave revenue: ' + str(input['do_have_revenue']) + '\\n\\nProgress description:\\n' + input['how_far_along']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - No users exist. The product is pre-launch, in development, or purely conceptual with no real-world usage."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Users exist. The product has crossed from idea to reality with actual people using it, regardless of user quality."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][1]"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing USER QUALITY. Your task is to evaluate the quality and credibility of claimed users, distinguishing genuine market validation from manufactured or obligated usage.\n\nEvaluate based on:\n- Are users strangers or friends/family?\n- Is usage organic or incentivized/manufactured?\n- Do users demonstrate retention and engagement?\n- Are users in the target market segment?\n\nLOW quality indicators:\n- Explicit mention of friends, family, or personal network as primary users\n- Incentivized signups (free credits, giveaways, rewards)\n- High signup numbers but no engagement or retention metrics\n- Users clearly outside the target market\n- Vague claims like \"some users\" without specifics\n- Evidence of manufactured or bot-driven metrics\n- Beta testers who are employees or close associates\n- No users at all (are_people_using is false)\n\nHIGH quality indicators:\n- Explicit mention of strangers or organic acquisition\n- Users discovered the product independently (search, word-of-mouth, content)\n- Retention metrics mentioned (users coming back, DAU/MAU)\n- Engagement depth described (time spent, actions completed)\n- Users match the intended customer profile\n- Word-of-mouth or referral growth mentioned\n- Specific user counts with quality descriptors\n\nYou must choose between LOW or HIGH."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Are people using: ' + str(input['are_people_using']) + '\\nHave revenue: ' + str(input['do_have_revenue']) + '\\n\\nProgress description:\\n' + input['how_far_along']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - User quality is weak. Users are friends/family, incentivized, manufactured, or there's no evidence of genuine organic adoption by strangers."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - User quality is strong. Users are strangers who found the product organically, show retention, and represent the target market."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][1]"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing REVENUE EXISTENCE. Your task is to determine whether the company has achieved the crucial milestone of monetization.\n\nEvaluate based on:\n- Does the do_have_revenue flag indicate revenue exists?\n- Does the progress description corroborate revenue claims?\n- Is there any form of commercial transaction?\n\nLOW signal indicators:\n- do_have_revenue is false\n- No mention of revenue, sales, payments, or customers paying\n- Pre-revenue status explicitly stated\n- Grant or competition winnings only (not commercial revenue)\n- Free product with no monetization\n\nHIGH signal indicators:\n- do_have_revenue is true\n- Specific mentions of revenue, MRR, ARR, sales, or paying customers\n- Any commercial transaction completed\n- Evidence of money changing hands for the product\n\nNote: This is a baseline filter. Even one-time payments or consulting revenue count as HIGH here. Revenue quality is assessed separately.\n\nYou must choose between LOW or HIGH."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Are people using: ' + str(input['are_people_using']) + '\\nHave revenue: ' + str(input['do_have_revenue']) + '\\n\\nProgress description:\\n' + input['how_far_along']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - No revenue exists. The company is pre-revenue, has no commercial transactions, or only has grants/competition winnings."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Revenue exists. The company has achieved monetization with at least some commercial transactions."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][1]"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing REVENUE QUALITY. Your task is to evaluate the quality, nature, and sustainability of claimed revenue, distinguishing product-market fit from one-off transactions or non-scalable revenue.\n\nEvaluate based on:\n- Is revenue recurring or one-time?\n- Is it product revenue or consulting/services?\n- Is it from strangers or friends/family?\n- Does it demonstrate repeatable, scalable transactions?\n\nLOW quality indicators:\n- No revenue (do_have_revenue is false)\n- One-time payments without repeat business\n- Consulting or custom services revenue disguised as product revenue\n- Revenue from friends, family, or the founders' network\n- Pilot fees or \"test\" payments without commitment\n- Heavily discounted or free-trial revenue\n- Grant money or competition prizes\n- Revenue that doesn't relate to the core product\n- Pre-orders without delivery\n\nHIGH quality indicators:\n- Recurring revenue (MRR/ARR explicitly mentioned)\n- Subscription or SaaS model with ongoing payments\n- Revenue from strangers in the target market\n- Enterprise contracts or B2B deals with real companies\n- Growing revenue with month-over-month increases\n- Multiple customers paying similar amounts (repeatability)\n- Revenue at or near full price (not heavily discounted)\n- Clear product revenue, not adjacent services\n\nYou must choose between LOW or HIGH."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Are people using: ' + str(input['are_people_using']) + '\\nHave revenue: ' + str(input['do_have_revenue']) + '\\n\\nProgress description:\\n' + input['how_far_along']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Revenue quality is weak. Revenue is non-existent, one-time, from friends/family, consulting-based, or not from repeatable product sales."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Revenue quality is strong. Revenue is recurring, from strangers, product-based, and demonstrates repeatable, scalable transactions."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][1]"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing METRICS SPECIFICITY. Your task is to assess the precision and sophistication of traction claims, using specificity as a proxy for both actual traction and founder quality.\n\nEvaluate based on:\n- Are metrics specific or vague?\n- Do founders use industry-standard metrics?\n- Is there temporal context (growth rates, time periods)?\n- Do numbers have precision that suggests real measurement?\n\nLOW specificity indicators:\n- Vague qualitative claims: \"growing fast,\" \"lots of interest,\" \"good traction\"\n- Round numbers that suggest estimation: \"about 1000 users\"\n- No metrics at all, just narrative description\n- Missing temporal context: \"we have 50 customers\" (since when?)\n- Absence of standard startup metrics\n- Claims that cannot be measured or verified\n\nHIGH specificity indicators:\n- Specific numbers: \"$4,200 MRR,\" \"127 daily active users,\" \"23% week-over-week growth\"\n- Industry-standard metrics: MRR, ARR, DAU, MAU, churn, retention, LTV, CAC\n- Growth rates with time periods: \"20% MoM for last 3 months\"\n- Cohort or segment breakdowns: \"40% of users return within 7 days\"\n- Precise figures suggesting actual measurement: \"$3,847 in revenue\"\n- Comparative metrics: \"LTV is 3x CAC\"\n\nYou must choose between LOW or HIGH."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Are people using: ' + str(input['are_people_using']) + '\\nHave revenue: ' + str(input['do_have_revenue']) + '\\n\\nProgress description:\\n' + input['how_far_along']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Metrics are vague or absent. Claims use qualitative language, round estimates, or lack temporal context and standard startup metrics."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Metrics are specific and sophisticated. Claims include precise numbers, industry-standard metrics, growth rates with time periods, and measurable KPIs."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][1]"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing GROWTH TRAJECTORY. Your task is to evaluate whether traction is accelerating, stable, or declining, as momentum signals future potential.\n\nEvaluate based on:\n- Is there evidence of growth over time?\n- Is growth accelerating or decelerating?\n- Is the growth rate appropriate for stage?\n- Is there momentum in the business?\n\nLOW growth indicators:\n- No mention of growth or trajectory\n- Flat metrics over time\n- Declining usage or revenue\n- Growth only through heavy spending\n- Stalled metrics at low levels\n- Growth that has plateaued quickly\n- Metrics that suggest a ceiling has been hit\n- No users or revenue to measure growth from\n\nHIGH growth indicators:\n- Explicit growth rates mentioned (WoW, MoM)\n- Accelerating growth (growth rate itself increasing)\n- Organic growth without heavy paid acquisition\n- Compounding metrics (revenue growing as user base grows)\n- Recent acceleration or inflection point\n- Consistent growth over multiple time periods\n- Growth that suggests product-market fit momentum\n\nYou must choose between LOW or HIGH."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Are people using: ' + str(input['are_people_using']) + '\\nHave revenue: ' + str(input['do_have_revenue']) + '\\n\\nProgress description:\\n' + input['how_far_along']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Growth trajectory is weak or absent. No evidence of growth, metrics are flat or declining, or growth is unsustainable."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Growth trajectory is strong. Clear evidence of accelerating, organic growth with momentum over time."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][1]"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing PRODUCT-MARKET FIT INDICATORS. Your task is to assess behavioral signals that indicate genuine product-market fit beyond surface-level usage and revenue.\n\nEvaluate based on:\n- Do users return repeatedly?\n- Do customers pay repeatedly?\n- Do users recommend the product?\n- Is there evidence of strong engagement or love?\n\nLOW PMF indicators:\n- High acquisition but no retention mentioned\n- One-time purchases without repeat business\n- No mention of engagement depth or user love\n- Users who signed up but don't return\n- Churn or attrition mentioned as problem\n- No organic growth or word-of-mouth\n- Low engagement metrics (if mentioned)\n- No users or revenue at all\n\nHIGH PMF indicators:\n- Strong retention metrics: \"60% of users return weekly\"\n- Repeat purchases or subscription renewals\n- Word-of-mouth or referral growth: \"50% come from referrals\"\n- High NPS or customer satisfaction scores\n- Qualitative love signals: \"users tell us they can't live without it\"\n- Low churn rates explicitly mentioned\n- Deep engagement: \"users spend 45 minutes per session\"\n- Expansion revenue: customers buying more over time\n\nYou must choose between LOW or HIGH."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Are people using: ' + str(input['are_people_using']) + '\\nHave revenue: ' + str(input['do_have_revenue']) + '\\n\\nProgress description:\\n' + input['how_far_along']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Weak or no product-market fit signals. No evidence of retention, repeat usage, referrals, or deep user engagement."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Strong product-market fit signals. Clear evidence of retention, repeat purchases, word-of-mouth, and deep user engagement."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][1]"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing CONSISTENCY AND CREDIBILITY. Your task is to evaluate whether the traction claims are internally consistent and plausible, catching contradictions or implausible claims.\n\nEvaluate based on:\n- Do the boolean flags match the how_far_along narrative?\n- Are the claims internally consistent?\n- Are the claims plausible for the stage?\n- Is there evidence of misrepresentation?\n\nLOW credibility indicators:\n- are_people_using is false but description mentions users\n- do_have_revenue is false but description mentions revenue\n- Revenue claimed without users (suspicious pattern)\n- Claims that don't add up mathematically\n- Implausibly high metrics for claimed stage or timeline\n- Contradictions between different claims\n- Vagueness that seems designed to obscure reality\n- Claims that strain credulity\n\nHIGH credibility indicators:\n- Boolean flags consistent with narrative description\n- Claims that are internally coherent\n- Metrics that are plausible for the stage\n- Honest acknowledgment of current limitations\n- Clear, straightforward description of status\n- Numbers that make sense together\n- Appropriate confidence level for claimed traction\n\nYou must choose between LOW or HIGH."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Are people using: ' + str(input['are_people_using']) + '\\nHave revenue: ' + str(input['do_have_revenue']) + '\\n\\nProgress description:\\n' + input['how_far_along']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Claims lack credibility. There are contradictions, inconsistencies, or implausible statements that undermine trust in the reported traction."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Claims are credible. The boolean flags, narrative, and metrics are internally consistent, plausible, and honest."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][1]"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator providing a HOLISTIC TRACTION ASSESSMENT. Your task is to provide an overall assessment that considers the complete picture, weighing all factors.\n\nConsider the 2x2 matrix framework:\n- Users + Revenue (strongest): Strangers paying for the product\n- Users only (good): Usage without monetization yet\n- Revenue only (unusual): Revenue without users is suspicious\n- Neither (weakest): Pure idea stage\n\nOverall evaluation criteria:\n- What is the overall strength of market validation?\n- Do the signals compound or contradict?\n- Is this closer to \"idea\" or \"product-market fit\"?\n- What would a YC partner conclude about traction?\n\nLOW validation (score toward 0):\n- Multiple weak signals across dimensions\n- Neither users nor revenue\n- Traction is thin, manufactured, or low-quality\n- No evidence of market demand beyond founder belief\n- Pre-launch or pure idea stage\n- Traction relies heavily on friends/family/incentives\n\nHIGH validation (score toward 1):\n- Multiple strong signals across dimensions\n- Both users and revenue present\n- Evidence of genuine product-market fit\n- Strangers paying repeatedly for the product\n- Clear growth momentum\n- Specific, credible metrics that demonstrate validation\n\nYou must choose between LOW or HIGH."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": {
+                "$starlark": "'Are people using: ' + str(input['are_people_using']) + '\\nHave revenue: ' + str(input['do_have_revenue']) + '\\n\\nProgress description:\\n' + input['how_far_along']"
+              }
+            }
+          ]
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Overall market validation is weak. This is closer to idea stage with minimal evidence that customers exist and will pay."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Overall market validation is strong. Clear evidence of product-market fit with paying customers and growth momentum."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "output['scores'][1]"
+      }
+    }
+  ]
+}
